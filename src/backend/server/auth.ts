@@ -33,6 +33,52 @@ import { getAuditLogger } from "../pkg/audit"
 export const authRouter = new Hono()
 export const meRouter = new Hono()
 
+// --- Cloudflare Turnstile 人机校验 ---
+// 仅在配置了 Site Key/Secret Key 时启用；未配置则放行，保持旧部署可用。
+// Secret 不写源码：优先读 Worker Secret `TURNSTILE_SECRET_KEY`，
+// 其次读 DB 设置 `turnstile_secret_key`（public settings 白名单不会下发该键）。
+async function turnstileSecret(c: Context): Promise<string> {
+  const envSecret = (c.env as any)?.TURNSTILE_SECRET_KEY
+  if (envSecret) return String(envSecret).trim()
+  try {
+    const { db } = await getDb(c.env)
+    const item = (db.settings || []).find(
+      (s: any) => s?.key === "turnstile_secret_key",
+    )
+    return String(item?.value || "").trim()
+  } catch {
+    return ""
+  }
+}
+
+async function verifyTurnstile(
+  c: Context,
+  token: string,
+): Promise<{ ok: boolean; message?: string }> {
+  const secret = await turnstileSecret(c)
+  if (!secret) return { ok: true } // 未配置 -> 不拦截
+  if (!token) return { ok: false, message: "请完成人机验证" }
+  try {
+    const resp = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          secret,
+          response: token,
+          remoteip: clientIpOf(c) || undefined,
+        }),
+      },
+    )
+    const data = (await resp.json()) as { success?: boolean }
+    if (!data.success) return { ok: false, message: "人机验证失败，请重试" }
+    return { ok: true }
+  } catch {
+    return { ok: false, message: "人机验证服务暂时不可用" }
+  }
+}
+
 // --- 登录防爆破（增强版：KV 共享 + 指数退避）---
 // 2026-09-08 安全增强：
 // 1. 使用 KV 存储失败计数，支持多实例共享
@@ -466,6 +512,18 @@ authRouter.post("/login", async (c) => {
   const username = (body.username || "").trim()
   const rawPassword = body.password || ""
 
+  // Turnstile 人机校验（配置密钥后生效）
+  const turnstile = await verifyTurnstile(
+    c,
+    String(body.turnstile_token || body["cf-turnstile-response"] || ""),
+  )
+  if (!turnstile.ok) {
+    return c.json(
+      { code: 403, message: turnstile.message, data: null },
+      403,
+    )
+  }
+
   // 防爆破：IP+用户名维度连续失败锁定（KV 共享 + 指数退避）
   if (await isLoginLocked(c, username, c.env)) {
     return c.json(
@@ -550,6 +608,18 @@ authRouter.post("/login/hash", async (c) => {
   const inputHash = String(body.password || "")
     .trim()
     .toLowerCase()
+
+  // Turnstile 人机校验（配置密钥后生效）
+  const turnstile = await verifyTurnstile(
+    c,
+    String(body.turnstile_token || body["cf-turnstile-response"] || ""),
+  )
+  if (!turnstile.ok) {
+    return c.json(
+      { code: 403, message: turnstile.message, data: null },
+      403,
+    )
+  }
 
   // 防爆破：与 /login 同一计数体系（KV 共享 + 指数退避）
   if (await isLoginLocked(c, username, c.env)) {

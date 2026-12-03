@@ -125,3 +125,125 @@ a { color: #7c3aed; }
   ensure();
 })();
 </script>
+<script id="wb-turnstile">
+(function () {
+  // Cloudflare Turnstile：只在登录页显示，并把 token 附加到登录请求
+  var SITEKEY = '0x4AAAAAAGea8HN-qg-jX-Ae';
+  var API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  var token = '';
+  var widgetId = null;
+
+  function isLoginPage() {
+    return (location.pathname || '').toLowerCase().indexOf('login') >= 0;
+  }
+
+  function loadScript(cb) {
+    if (window.turnstile) return cb();
+    var s = document.createElement('script');
+    s.src = API;
+    s.async = true;
+    s.defer = true;
+    s.onload = cb;
+    document.head.appendChild(s);
+  }
+
+  // 拦截登录请求，注入 cf-turnstile-response
+  if (!window.__wbTurnstileHooked) {
+    window.__wbTurnstileHooked = true;
+    var origFetch = window.fetch;
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (/\/api\/auth\/login/.test(url)) {
+        try {
+          if (init && typeof init.body === 'string') {
+            var b = JSON.parse(init.body);
+            b.turnstile_token = token || '';
+            init.body = JSON.stringify(b);
+          } else if (input instanceof Request) {
+            var rb = JSON.parse(input.body || '{}');
+            rb.turnstile_token = token || '';
+            arguments[0] = new Request(input, {
+              method: input.method,
+              headers: input.headers,
+              body: JSON.stringify(rb),
+            });
+          }
+        } catch (e) {}
+      }
+      return origFetch.apply(this, arguments);
+    };
+
+    var origOpen = XMLHttpRequest.prototype.open;
+    var origSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      this.__wbUrl = url;
+      return origOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function (body) {
+      if (this.__wbUrl && /\/api\/auth\/login/.test(this.__wbUrl)) {
+        try {
+          var b = typeof body === 'string' ? JSON.parse(body) : body;
+          if (b && typeof b === 'object') {
+            b.turnstile_token = token || '';
+            arguments[0] = JSON.stringify(b);
+          }
+        } catch (e) {}
+      }
+      return origSend.apply(this, arguments);
+    };
+  }
+
+  function placeWidget() {
+    if (!isLoginPage() || widgetId !== null) return;
+    var pwd = document.querySelector('input[type="password"]');
+    if (!pwd) return;
+    var host = pwd.closest('form') || pwd.parentElement;
+    while (host && host.querySelectorAll('button').length === 0 && host.parentElement) {
+      host = host.parentElement;
+    }
+    if (!host || host.querySelector('.wb-turnstile-host')) return;
+
+    var box = document.createElement('div');
+    box.className = 'wb-turnstile-host';
+    box.style.cssText = 'margin:10px 0;display:flex;justify-content:center;min-height:65px;';
+    var btns = Array.prototype.slice.call(host.querySelectorAll('button'));
+    var loginBtn = null;
+    for (var i = 0; i < btns.length; i++) {
+      if (/登录|login/i.test((btns[i].innerText || '').trim())) {
+        loginBtn = btns[i];
+        break;
+      }
+    }
+    if (loginBtn && loginBtn.parentNode) loginBtn.parentNode.insertBefore(box, loginBtn);
+    else host.appendChild(box);
+
+    loadScript(function () {
+      if (!window.turnstile) return;
+      widgetId = window.turnstile.render(box, {
+        sitekey: SITEKEY,
+        theme: 'light',
+        callback: function (t) { token = t; },
+        'expired-callback': function () { token = ''; },
+        'error-callback': function () { token = ''; },
+      });
+    });
+  }
+
+  function boot() {
+    placeWidget();
+    var ob = new MutationObserver(placeWidget);
+    ob.observe(document.documentElement, { childList: true, subtree: true });
+    // SPA 路由切换后 URL 变化，重新尝试
+    window.addEventListener('popstate', placeWidget);
+    setInterval(function () {
+      if (isLoginPage() && widgetId === null) placeWidget();
+    }, 1500);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>

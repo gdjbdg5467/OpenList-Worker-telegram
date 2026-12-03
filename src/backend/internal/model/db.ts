@@ -361,6 +361,14 @@ export const defaultDb = {
       flag: 0,
     },
     {
+      key: "turnstile_secret_key",
+      value: "",
+      type: "string",
+      help: "Cloudflare Turnstile Secret Key（登录人机校验；不会公开给前端）",
+      group: 4,
+      flag: 0,
+    },
+    {
       key: "customize_head",
       value: "",
       type: "text",

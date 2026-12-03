@@ -11,8 +11,9 @@
 | JWT_SECRET | 已设置（43 位随机串，Secret 类型，不写入配置文件） |
 | 前端版本 | 4.2.10（build 时从 npm 拉取的官方前端） |
 | 后端版本 | v4.2.3 / backend: ts-worker |
-| 当前版本 ID | `15843269-9ade-4660-8cc2-426c47932633` |
+| 当前版本 ID | `f3c8a146-ae1e-4029-af97-487b357b16e7` |
 | 定时任务 | Cron `* * * * *`（每分钟同步 Telegram 存储新文件） |
+| Turnstile | 已启用（登录页组件 + 后端 siteverify 校验；Secret 存为 Worker Secret） |
 
 ## 本次重建说明
 
@@ -108,3 +109,23 @@ wrangler kv key put --binding KV --remote openlist_config --path openlist_config
 
 用于部署的 Cloudflare API Token 曾出现在对话中，建议轮换；轮换后线上 Worker 不受影响，
 仅本地重新部署时需更新 token。
+
+## Cloudflare Turnstile 人机验证（2026-12-04）
+
+保护范围：仅管理员登录（`/@login`）。访客浏览不受影响。
+
+| 组成 | 说明 |
+|---|---|
+| 前端组件 | `theme-violet.css` 末尾追加 `wb-turnstile` 脚本：只在 URL 含 `login` 的页面，用 MutationObserver 等待密码框出现，在登录按钮旁插入 Turnstile 组件（`render=explicit`）；同时 hook `fetch` 与 `XMLHttpRequest`，给 `/api/auth/login` 请求注入 `turnstile_token` |
+| Site Key | `0x4AAAAAAGea8HN-qg-jX-Ae`（公开信息，写在前端脚本里） |
+| Secret Key | 设为 Worker Secret `TURNSTILE_SECRET_KEY`，**不写入源码 / KV**（避免 GitHub 泄露）。后端 `auth.ts` 优先读该 Secret，其次读 DB 设置 `turnstile_secret_key` |
+| 后端校验 | `/api/auth/login` 与 `/api/auth/login/hash` 在密码校验前调用 `siteverify`；未配置密钥时放行（兼容旧部署），配置后无 token 返回 403「请完成人机验证」 |
+| 默认设置 | `db.ts` 新增 `turnstile_secret_key` 设置项（group 4），但 public settings 白名单不含它，不会公开下发 |
+
+验证结果：
+- 无 token 的登录请求 → HTTP 403 `{"code":403,"message":"请完成人机验证"}`（两个接口均已验证）
+- 登录页渲染出 `cf-turnstile-response` 隐藏字段与 Turnstile 验证框
+- 线上 `/api/public/settings` 的 `customize_head` 包含 `wb-turnstile` 和 Site Key
+
+> ⚠️ 注意：当前 Site Key 渲染的组件显示"测试站点"提示，如为 Cloudflare 测试密钥，请替换为正式站点的密钥；替换时只需改 `theme-violet.css` 的 `SITEKEY` 常量并重新写入 `customize_head`，Secret 用 `wrangler secret put TURNSTILE_SECRET_KEY` 更新。
+> ⚠️ KV 写入经验补充：定时任务（Cron）每分钟会把 db 快照写回 KV，直接 REST PUT 可能被覆盖；用 `wrangler kv key put --remote ... --path <file>` 更可靠，且每次写完必须读回验证。
