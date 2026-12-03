@@ -7,8 +7,26 @@ import { s3Router } from "./server/s3"
 import { setEnvCtx } from "./internal/model/db"
 import { getStoreConfigErrorDetail } from "./internal/model/store/backend"
 import { storageErrorSummary, uiStorageError } from "./server/storage-error"
+import {
+  TURNSTILE_VERIFY_PATH,
+  turnstileChallenge,
+  verifyVisitor,
+  visitorTurnstileMiddleware,
+} from "./server/turnstile"
 
 const app = new Hono()
+
+// 站点入口验证页与验证接口必须先于全局中间件返回：即使存储后端暂时异常，
+// 访客也要能看到验证页并完成验证。
+app.get(TURNSTILE_VERIFY_PATH, (c) => turnstileChallenge(c))
+app.post(TURNSTILE_VERIFY_PATH, (c) => verifyVisitor(c))
+app.all(TURNSTILE_VERIFY_PATH, (c) =>
+  c.json({ code: 405, message: "Method Not Allowed", data: null }, 405),
+)
+
+// 访客访问首页 / 深链 / 文件浏览接口前，必须通过站点级 Turnstile。
+// 静态资源、健康检查、验证接口与协议客户端在该中间件内部豁免。
+app.use("*", visitorTurnstileMiddleware)
 
 /**
  * 静态资源 / SPA 壳路径：这些请求不应被存储配置错误拦截，

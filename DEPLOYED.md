@@ -4,16 +4,16 @@
 
 | 项目 | 值 |
 |---|---|
-| 访问地址 | https://openlist-tsworkers.8807877.workers.dev |
+| 访问地址 | https://alisl.us.ci （备用：https://openlist-tsworkers.8807877.workers.dev） |
 | Cloudflare 账号 | 8807877@gmail.com（Account ID 12d71aa91fd7e7d07e153a94ea3ebed4） |
 | Worker 名 | `openlist-tsworkers` |
 | KV 命名空间 | `openlist-tsworkers-kv`（重建后 ID 2c66467579804b35b8db374f0e6dc8f3） |
 | JWT_SECRET | 已设置（43 位随机串，Secret 类型，不写入配置文件） |
 | 前端版本 | 4.2.10（build 时从 npm 拉取的官方前端） |
 | 后端版本 | v4.2.3 / backend: ts-worker |
-| 当前版本 ID | `f3c8a146-ae1e-4029-af97-487b357b16e7` |
+| 当前版本 ID | `d2db2e92-8a01-4c6b-9fda-de5bcd4708d5` |
 | 定时任务 | Cron `* * * * *`（每分钟同步 Telegram 存储新文件） |
-| Turnstile | 已启用（登录页组件 + 后端 siteverify 校验；Secret 存为 Worker Secret） |
+| Turnstile | **站点入口级**：访客首次打开首页先验证，通过后凭 12 小时签名 Cookie 浏览整站；Secret 存为 Worker Secret |
 
 ## 本次重建说明
 
@@ -50,12 +50,12 @@
 ### 主题改动历史
 
 - 2026-12-03 曾追加「右下角新建齿轮按钮 + 首页改名」，随后按用户要求**已还原**：齿轮按钮与改名脚本均已移除，`customize_head` 恢复为 2935 字符的纯样式版本（背景图/毛玻璃/字体等原美化保留），`customize_body` 为空。
-- 之后按用户要求，把「管理」入口加进**右下角原生「更多」菜单**（DOM：`.left-toolbar-box .left-toolbar-in`，点击 `...` 后展开，原生项有 `tips="toggle_checkbox"` / `tips="local_settings"`）。做法是 `customize_head` 末尾注入 `wb-native-manage` 脚本，用 MutationObserver 等待 `.left-toolbar-in` 出现后追加一个指向 `/@manage` 的齿轮图标链接（复用原生 32×32 图标尺寸与配色），**不新建悬浮按钮**。`customize_head` 现为 5036 字符。
+- 之后按用户要求，把「管理」入口加进**右下角原生「更多」菜单**（DOM：`.left-toolbar-box .left-toolbar-in`，点击 `...` 后展开，原生项有 `tips="toggle_checkbox"` / `tips="local_settings"`）。做法是 `customize_head` 末尾注入 `wb-native-manage` 脚本，用 MutationObserver 等待 `.left-toolbar-in` 出现后追加一个指向 `/@manage` 的齿轮图标链接（复用原生 32×32 图标尺寸与配色），**不新建悬浮按钮**。`customize_head` 现为 5088 字符（末尾仅保留说明注释，登录页验证组件已移到服务端站点门禁）。
 
 > 本地 `theme-violet.css` 背景图已与 KV 对齐为 `https://bin.iucv.eu.cc`。
 > KV 写入经验：REST `PUT .../values/openlist_config` 用 `Content-Type: application/json` 才能稳定落盘（`text/plain` 与 `wrangler kv key put` 都出现过"返回成功但读回是旧值"）；写后务必读回验证。另外 Worker 会用自己缓存的 db 写回配置，直接改 KV 可能被覆盖 —— 存储配置（如 `cache_expiration`）应通过 Worker 内部逻辑或管理 API 修改。
 
-主题 CSS 源文件见 `theme-violet.css`（第一行是字体 `<link>`，之后是 `<style>` 与 `<script>`）。要调整配色，直接改这个文件，然后：
+主题 CSS 源文件见 `theme-violet.css`（第一行是字体 `<link>`，之后是 `<style>` 与原生「更多」菜单 `<script>`）。要调整配色，直接改这个文件，然后：
 
 ```bash
 python -c "
@@ -103,29 +103,37 @@ wrangler kv key put --binding KV --remote openlist_config --path openlist_config
 - `eb7d18f6-6aa9-486e-affa-6edee06a0c55`：清理后重建
 - `a5c83bdd-202c-417a-a6b8-ee7aa02e3a46`：新增每分钟定时同步 + 游标
 - `be048617-d378-4b86-9716-8dbf62be6570`：缓存规范化
-- `15843269-9ade-4660-8cc2-426c47932633`：修复写库顺序（当前）
+- `15843269-9ade-4660-8cc2-426c47932633`：修复写库顺序
+- `f3c8a146-ae1e-4029-af97-487b357b16e7`：登录页 Turnstile
+- `d2db2e92-8a01-4c6b-9fda-de5bcd4708d5`：站点入口级 Turnstile（当前）
 
 ## 安全提醒
 
 用于部署的 Cloudflare API Token 曾出现在对话中，建议轮换；轮换后线上 Worker 不受影响，
 仅本地重新部署时需更新 token。
 
-## Cloudflare Turnstile 人机验证（2026-12-04）
+## Cloudflare Turnstile 站点入口验证（2026-12-04）
 
-保护范围：仅管理员登录（`/@login`）。访客浏览不受影响。
+保护范围：**所有访客浏览行为**。直接访问 `https://alisl.us.ci/`（含任意页面深链）时，先由 Worker 返回独立验证页；验证通过后签发 12 小时有效的 HMAC 签名 Cookie `wb_visitor`，之后正常浏览，无需再验证。登录页不再重复显示验证组件。
 
 | 组成 | 说明 |
 |---|---|
-| 前端组件 | `theme-violet.css` 末尾追加 `wb-turnstile` 脚本：只在 URL 含 `login` 的页面，用 MutationObserver 等待密码框出现，在登录按钮旁插入 Turnstile 组件（`render=explicit`）；同时 hook `fetch` 与 `XMLHttpRequest`，给 `/api/auth/login` 请求注入 `turnstile_token` |
-| Site Key | `0x4AAAAAAGea8HN-qg-jX-Ae`（公开信息，写在前端脚本里） |
-| Secret Key | 设为 Worker Secret `TURNSTILE_SECRET_KEY`，**不写入源码 / KV**（避免 GitHub 泄露）。后端 `auth.ts` 优先读该 Secret，其次读 DB 设置 `turnstile_secret_key` |
-| 后端校验 | `/api/auth/login` 与 `/api/auth/login/hash` 在密码校验前调用 `siteverify`；未配置密钥时放行（兼容旧部署），配置后无 token 返回 403「请完成人机验证」 |
-| 默认设置 | `db.ts` 新增 `turnstile_secret_key` 设置项（group 4），但 public settings 白名单不含它，不会公开下发 |
+| 服务端门禁 | `src/backend/server/turnstile.ts` 新增 `visitorTurnstileMiddleware`，在路由前检查签名 Cookie；未验证的页面请求返回独立验证页（HTTP 403），`/api/fs/*`、`/d/*` 等浏览接口返回 `403 请先完成人机验证` |
+| 验证接口 | `POST /__wb_turnstile_verify` 读取 Turnstile token → 调用 `siteverify` → 成功后设置 `HttpOnly; Secure; SameSite=Lax` Cookie 并按原路径返回站点 |
+| Cookie 安全 | 值格式为 `过期时间.HMAC-SHA256(密钥, Host:过期时间)`，绑定域名、防伪造、12 小时后失效；可用独立 Secret `VISITOR_GATE_SECRET` 轮换，默认复用 Turnstile Secret |
+| 放行项 | 验证接口本身、静态资源、公开设置/初始化/健康探针、WebDAV/S3 协议客户端、持有有效 Bearer/API token 的请求；避免门禁影响系统引导与程序化访问 |
+| Site Key | `0x4AAAAAAGea8HN-qg-jX-Ae`（公开信息）。可通过 Worker 变量 `TURNSTILE_SITE_KEY` 或 DB 设置 `turnstile_site_key` 覆盖，不需要重新构建前端 |
+| Secret Key | Worker Secret `TURNSTILE_SECRET_KEY`，**不写入源码 / KV / GitHub**；`turnstile_secret_key` 仅作为私有 DB 回退设置 |
+| 登录兼容 | `/api/auth/login` 与 `/login/hash` 接受站点入口 Cookie 或显式 `turnstile_token`，避免已验证访客二次挑战；无 Cookie 的 API 登录仍必须携带有效 token |
+| 前端主题 | `customize_head` 中的旧 `wb-turnstile` 登录页脚本已移除，改为服务端独立验证页；原生「更多」菜单中的「管理」入口与全部原美化保持不变 |
 
 验证结果：
-- 无 token 的登录请求 → HTTP 403 `{"code":403,"message":"请完成人机验证"}`（两个接口均已验证）
-- 登录页渲染出 `cf-turnstile-response` 隐藏字段与 Turnstile 验证框
-- 线上 `/api/public/settings` 的 `customize_head` 包含 `wb-turnstile` 和 Site Key
+- `GET https://alisl.us.ci/` 无 Cookie → HTTP 403，返回标题「安全验证 · 梦鱼资源」的独立 Turnstile 验证页
+- `POST /api/fs/list` 无 Cookie → `403 {"code":403,"message":"请先完成人机验证","turnstile_required":true}`
+- `GET /api/public/settings` → 200，初始化与前端引导不受影响
+- `wrangler.jsonc` 的 `run_worker_first` 增加 `/`、`/index.html`、`/__wb_turnstile_verify`、`/@*`，确保自定义域名入口与后台深链先经过 Worker
+- 新增 5 项单元测试覆盖签名、域名绑定、过期、页面挑战、API 拦截与 Cookie 签发；Telegram 驱动 25 项单测通过
 
-> ⚠️ 注意：当前 Site Key 渲染的组件显示"测试站点"提示，如为 Cloudflare 测试密钥，请替换为正式站点的密钥；替换时只需改 `theme-violet.css` 的 `SITEKEY` 常量并重新写入 `customize_head`，Secret 用 `wrangler secret put TURNSTILE_SECRET_KEY` 更新。
-> ⚠️ KV 写入经验补充：定时任务（Cron）每分钟会把 db 快照写回 KV，直接 REST PUT 可能被覆盖；用 `wrangler kv key put --remote ... --path <file>` 更可靠，且每次写完必须读回验证。
+> 无头浏览器会被 Cloudflare managed Turnstile 识别为自动化环境并拒绝验证，这是预期防护行为；真实浏览器应使用为 `alisl.us.ci` 配置的正式小组件完成验证。
+> `customize_head` 只需改 KV，站点门禁逻辑与验证页则需要重新 `npm run build && wrangler deploy`。
+> KV 写入经验：使用 REST `PUT .../values/openlist_config` + `Content-Type: application/json` 可稳定落盘；每次写完都要读回验证。此前 `text/plain` 与 `wrangler kv key put` 都出现过返回成功但未落盘。
