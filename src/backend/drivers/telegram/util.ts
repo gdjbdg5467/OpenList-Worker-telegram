@@ -127,6 +127,19 @@ export class ClientTelegram {
   }
 
   /**
+   * 拉取最近未消费的更新（约 24 小时窗口），用于把频道里其它途径上传的文件补进索引。
+   * 不传 offset —— 只读扫描，不确认/消费消息，避免与其它消费者抢更新。
+   * 注意：Bot API 只能看到「加了 offset 调用后仍未被确认」的更新，且不含 Bot 自己发的消息。
+   */
+  async getUpdates(offset?: number): Promise<import("./types").TgUpdate[]> {
+    const body: Record<string, unknown> = { timeout: 0, limit: 100 }
+    // 传 offset 才会确认旧更新，让队列里的新更新进入前 100 条；
+    // 不传时会一直拿到最早那批，换频道后新文件永远读不到。
+    if (offset && offset > 0) body.offset = offset
+    return this.call<import("./types").TgUpdate[]>("getUpdates", body)
+  }
+
+  /**
    * 校验 bot 能否访问目标聊天。
    *
    * getChat 是少数几个会明确报 "chat not found" 的方法，放在 init() 里调，

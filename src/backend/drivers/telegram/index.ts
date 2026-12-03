@@ -49,6 +49,8 @@ export type IndexEntry = DirEntry | FileEntry
 export interface IndexShape {
   v: number
   dirs: Record<string, IndexEntry[]>
+  /** 已确认到的 Telegram update_id；用于增量拉取 getUpdates，避免 100 条窗口漏更新 */
+  cursor?: number
 }
 
 /** 索引的 settings key 前缀 */
@@ -157,7 +159,10 @@ export function parseIndex(raw: string | undefined | null): IndexShape {
       dirs[normalizeDirPath(p)] = list.filter(isValidIndexEntry)
     }
   }
-  return { v: INDEX_VERSION, dirs }
+  const cursor = Number(obj.cursor)
+  const parsed: IndexShape = { v: INDEX_VERSION, dirs }
+  if (Number.isFinite(cursor) && cursor > 0) parsed.cursor = cursor
+  return parsed
 }
 
 /** 目录路径归一：始终以 / 开头、去掉尾斜杠（根为 ""） */
@@ -168,7 +173,9 @@ export function normalizeDirPath(p: string): string {
 
 /** 序列化 */
 export function serializeIndex(idx: IndexShape): string {
-  return JSON.stringify({ v: INDEX_VERSION, dirs: idx.dirs })
+  const out: IndexShape = { v: INDEX_VERSION, dirs: idx.dirs }
+  if (idx.cursor) out.cursor = idx.cursor
+  return JSON.stringify(out)
 }
 
 /** 读取某目录的直接子项（不存在返回空数组） */

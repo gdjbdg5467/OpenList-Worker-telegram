@@ -4251,6 +4251,51 @@ const driverConfigs: Record<string, any> = {
       default_root: "root",
     },
   },
+  Telegram: {
+    name: "Telegram",
+    default_mount_path: "/telegram",
+    common: COMMON_FIELDS,
+    additional: [
+      {
+        name: "bot_token",
+        type: "string",
+        default: "",
+        required: true,
+        help: "BotFather 提供的 Bot Token，形如 123456:ABC-DEF...",
+      },
+      {
+        name: "chat_id",
+        type: "string",
+        default: "",
+        required: true,
+        help: "目标聊天 ID：超级群/频道为 -100 开头的数字，或频道 @username",
+      },
+      {
+        name: "api_base",
+        type: "string",
+        default: "",
+        required: false,
+        help: "可选：自定义 Bot API 端点，留空使用 https://api.telegram.org",
+      },
+      {
+        name: "root_path",
+        type: "string",
+        default: "/",
+        required: false,
+        help: "可选：驱动根路径，映射到聊天根目录下的子目录",
+      },
+    ],
+    config: {
+      name: "Telegram",
+      local_sort: true,
+      only_local: false,
+      only_proxy: false,
+      no_cache: false,
+      no_upload: false,
+      need_ms: false,
+      default_root: "/",
+    },
+  },
 }
 
 adminRouter.get("/driver/list", (c) => {

@@ -116,6 +116,112 @@ export class DriverTelegram implements StorageDriver {
     await this.store.save(this.key, idx)
   }
 
+  /**
+   * 从 Bot 的更新队列里把「其它途径上传到频道的文件」补进索引。
+   *
+   * Bot API 无法列举聊天历史，getUpdates 只能看到最近约 24h、未被确认的更新，
+   * 且不含 Bot 自己发出的消息。因此这是一次「尽力而为」的补录：
+   * - 只读扫描（不传 offset），不消费消息，避免与其它消费者抢更新；
+   * - 按 message_id 去重，重复扫描不会产生重复条目；
+   * - 只处理目标 chat（支持 @username 与数字 id 两种写法）；
+   * - 超过 20MB 的文件跳过（Bot API 下载上限，进了索引也下不了）。
+   *
+   * 更早的历史文件无法通过 Bot API 读取 —— 这是 Telegram 的硬限制。
+   */
+  /** 供定时任务调用：主动补录频道新文件（列目录之外的后台同步） */
+  async sync(): Promise<void> {
+    await this.syncFromUpdates()
+  }
+
+  private async syncFromUpdates(): Promise<void> {
+    const idx = await this.fresh()
+    let updates
+    try {
+      // 用游标确认旧更新，否则 getUpdates 永远返回最早 100 条，
+      // 换频道/新上传的文件排在后面就永远同步不到
+      updates = await this.client.getUpdates(idx.cursor ? idx.cursor + 1 : undefined)
+    } catch {
+      // 同步失败不应让列目录整体失败：索引里已有的文件仍可正常浏览
+      return
+    }
+
+    const target = this.client.chatId.trim().replace(/^@/, "").toLowerCase()
+    let changed = false
+    let maxUpdateId = idx.cursor || 0
+
+    for (const u of updates) {
+      if (u.update_id > maxUpdateId) maxUpdateId = u.update_id
+
+      const m = u.channel_post || u.message
+      if (!m) continue
+
+      // 按 chat 过滤：用户名或数字 id 需与配置一致
+      const chat = m.chat
+      if (chat) {
+        const chatUser = String(chat.username || "").toLowerCase()
+        const chatId = String(chat.id || "")
+        if (chatUser !== target && chatId !== target) continue
+      }
+
+      // 从各类媒体字段里取 file_id / file_name / size
+      const media =
+        m.document || m.audio || m.video || m.animation || m.voice || m.video_note
+      const photo =
+        !media && m.photo?.length ? m.photo[m.photo.length - 1] : undefined
+      const file = media || photo
+      if (!file) continue
+
+      const size = Number((file as { file_size?: number }).file_size || 0)
+      if (size > MAX_DOWNLOAD_BYTES) continue
+
+      const fileName =
+        (file as { file_name?: string }).file_name ||
+        (m.caption ? String(m.caption).split("\n")[0].slice(0, 80) : "") ||
+        `file_${m.message_id}`
+      let name = this.safeImportedName(fileName)
+      if (!name) continue
+
+      // 按 message_id 去重：同一条消息反复扫描不重复写入；
+      // 同名但不同消息（重复上传同名文件）不再丢弃，用消息 id 加后缀区分。
+      const existing = childrenOf(idx, "")
+      if (existing.some((e) => !e.d && (e as FileEntry).m === m.message_id)) {
+        continue
+      }
+      if (existing.some((e) => e.n === name)) {
+        const dot = name.lastIndexOf(".")
+        const base = dot > 0 ? name.slice(0, dot) : name
+        const ext = dot > 0 ? name.slice(dot) : ""
+        name = `${base}_${m.message_id}${ext}`
+      }
+
+      const entry: FileEntry = {
+        n: name,
+        d: false,
+        t: m.date || Math.floor(Date.now() / 1000),
+        s: size,
+        m: m.message_id,
+        f: file.file_id,
+      }
+      setChildren(idx, "", [...existing, entry])
+      changed = true
+    }
+
+    // 即使没有新文件也要推进游标，确认已扫过的更新，腾出 getUpdates 的 100 条窗口
+    if (changed || maxUpdateId !== (idx.cursor || 0)) {
+      idx.cursor = maxUpdateId
+      await this.persist(idx)
+    }
+  }
+
+  /** 清理导入文件名：去路径分隔符与控制字符，避免污染索引 */
+  private safeImportedName(raw: string): string {
+    const cleaned = String(raw)
+      .replace(/[\/\\\0-\x1f\x7f]/g, "_")
+      .trim()
+      .slice(0, 180)
+    return cleaned && cleaned !== "." && cleaned !== ".." ? cleaned : ""
+  }
+
   private async findEntry(
     idx: IndexShape,
     logicalDir: string,
@@ -128,6 +234,10 @@ export class DriverTelegram implements StorageDriver {
 
   async list(_virtualPath: string, physicalPath: string): Promise<FileItem[]> {
     const dir = this.logical(physicalPath)
+    // 列根目录时尽力补录频道里新上传的文件（getUpdates 24h 窗口内的）
+    if (dir === "") {
+      await this.syncFromUpdates()
+    }
     const idx = await this.fresh()
     const children = childrenOf(idx, dir)
     return children

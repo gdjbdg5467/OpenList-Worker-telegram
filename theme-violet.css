@@ -1,0 +1,127 @@
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/lxgw-wenkai-webfont/1.7.0/lxgwwenkai-regular.css">
+<style id="wb-yhc-theme">
+/* ===== 参考 yhcres.top：背景图 + 半透明毛玻璃卡片 + 霞鹜文凯字体 ===== */
+* {
+  font-family: "LXGW WenKai", sans-serif;
+}
+
+body {
+  background: url("https://bin.iucv.eu.cc") no-repeat center center fixed;
+  background-size: cover;
+}
+@media (max-width: 800px) {
+  body {
+    background-image: url("https://img.091014.xyz/uploads/2026/11/18eae1adf31d16c7816.webp");
+  }
+}
+
+.App { min-height: 85vh; }
+.table { margin: auto; }
+
+/* 隐藏页脚 */
+.footer { display: none !important; }
+
+/* 文件名允许换行、不截断 */
+.name-box .name {
+  white-space: unset !important;
+  overflow: unset !important;
+}
+
+/* 通知关闭按钮 */
+.notify-render .hope-close-button { display: none; }
+
+/* 浅色模式：卡片/工具栏半透明白 */
+.hope-ui-light .obj-box.hope-stack.hope-c-dhzjXW.hope-c-PJLV.hope-c-PJLV-igScBhH-css,
+.hope-ui-light .hope-c-PJLV.hope-c-PJLV-ikSuVsl-css,
+.hope-ui-light .hope-c-ivMHWx-hZistB-cv.hope-icon-button,
+.hope-ui-light .hope-c-PJLV-ijgzmFG-css,
+.hope-ui-light .hope-c-PJLV-ieGWMbI-css,
+.hope-ui-light .hope-c-PJLV-ihVEsOa-css,
+.hope-ui-light .hope-c-PJLV-idaeksS-css,
+.hope-ui-light .hope-c-PJLV-icKsjdm-css,
+.hope-ui-light .hope-c-hrsMRY {
+  background-color: rgba(255, 255, 255, 0.5) !important;
+}
+
+/* 深色模式：半透明黑 */
+.hope-ui-dark .obj-box.hope-stack.hope-c-dhzjXW.hope-c-PJLV.hope-c-PJLV-iigjoxS-css,
+.hope-ui-dark .hope-c-PJLV.hope-c-PJLV-iiuDLME-css,
+.hope-ui-dark .hope-c-ivMHWx-hZistB-cv.hope-icon-button,
+.hope-ui-dark .hope-c-PJLV-ijgzmFG-css,
+.hope-ui-dark .hope-c-PJLV-ieGWMbI-css,
+.hope-ui-dark .hope-c-PJLV-ihVEsOa-css,
+.hope-ui-dark .hope-c-PJLV-idaeksS-css,
+.hope-ui-dark .hope-c-PJLV-icKsjdm-css,
+.hope-ui-dark .hope-c-hrsMRY {
+  background-color: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* 大圆角 */
+.hope-c-PJLV-idaeksS-css,
+.hope-c-PJLV-icKsjdm-css,
+.hope-c-hrsMRY {
+  border-radius: var(--hope-radii-xl) !important;
+}
+
+/* 代码块半透明 */
+.hope-ui-light pre { background-color: rgba(255, 255, 255, 0.1) !important; }
+.hope-ui-dark pre { background-color: rgba(255, 255, 255, 0) !important; }
+
+/* 顶部栏 / 按钮：更强毛玻璃 */
+.hope-c-PJLV-ikaMhsQ-css,
+.hope-c-PJLV-icKsjdm-css::after,
+.hope-c-PJLV-ifdXShc-css::after {
+  background: rgba(255, 255, 255, 0) !important;
+}
+.hope-ui-light .hope-c-PJLV-iiBaxsN-css,
+.hope-ui-light .hope-c-kvTTWD-hYRNAb-variant-filled,
+.hope-ui-light .hope-c-PJLV-ikEIIxw-css {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(10px) !important;
+}
+.hope-ui-dark .hope-c-PJLV-iiBaxsN-css,
+.hope-ui-dark .hope-c-kvTTWD-hYRNAb-variant-filled,
+.hope-ui-dark .hope-c-PJLV-ikEIIxw-css {
+  background-color: rgba(0, 0, 0, 0.1) !important;
+  backdrop-filter: blur(10px) !important;
+}
+.hope-ui-light .hope-c-PJLV-ikEIIxw-css,
+.hope-ui-dark .hope-c-PJLV-ikEIIxw-css {
+  padding: var(--hope-space-1) !important;
+}
+
+/* 紫罗兰强调色：链接（左上角 Logo 不改动） */
+a { color: #7c3aed; }
+.hope-ui-dark a { color: #bda5ff; }
+</style>
+<script id="wb-native-manage">
+(function () {
+  // 把「管理」入口加进右下角「更多」原生图标菜单，不新建悬浮按钮
+  function gearSvg() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;display:block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">' +
+      '<circle cx="12" cy="12" r="3"></circle>' +
+      '<path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.53 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.53a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.47 9c.2.62.78 1.03 1.44 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"></path>' +
+      '</svg>';
+  }
+  function ensure() {
+    // 原生菜单展开后才会出现 .left-toolbar-in，用观察者在该节点插入时追加
+    var bar = document.querySelector('.left-toolbar-box .left-toolbar-in');
+    if (!bar || bar.querySelector('[data-wb-manage]')) return;
+    var ref = bar.querySelector('svg');
+    var a = document.createElement('a');
+    a.setAttribute('data-wb-manage', '1');
+    a.setAttribute('href', '/@manage');
+    a.setAttribute('title', '管理');
+    a.setAttribute('aria-label', '管理');
+    a.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:32px;height:32px;padding:4px;border-radius:6px;text-decoration:none;color:inherit;flex:0 0 auto;';
+    if (ref) a.style.color = getComputedStyle(ref).color;
+    a.innerHTML = gearSvg();
+    a.addEventListener('mouseenter', function () { a.style.background = 'rgba(139,92,246,.18)'; });
+    a.addEventListener('mouseleave', function () { a.style.background = ''; });
+    bar.appendChild(a);
+  }
+  var ob = new MutationObserver(ensure);
+  ob.observe(document.documentElement, { childList: true, subtree: true });
+  ensure();
+})();
+</script>

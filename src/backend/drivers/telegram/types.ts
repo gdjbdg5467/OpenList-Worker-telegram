@@ -80,6 +80,7 @@ export interface TgFile {
 export interface TgMessage {
   message_id: number
   date: number
+  chat?: TgChatFullInfo
   text?: string
   caption?: string
   document?: TgFile & { file_name?: string }
@@ -90,6 +91,15 @@ export interface TgMessage {
   video_note?: TgFile
   photo?: Array<TgFile & { width: number; height: number }>
   sticker?: TgFile
+}
+
+/** getUpdates 返回的一条更新 */
+export interface TgUpdate {
+  update_id: number
+  message?: TgMessage
+  channel_post?: TgMessage
+  edited_message?: TgMessage
+  edited_channel_post?: TgMessage
 }
 
 export interface TgChatFullInfo {
